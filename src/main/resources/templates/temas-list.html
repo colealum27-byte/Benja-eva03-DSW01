@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Temas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; }
+        .navbar-custom {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .card { border: none; box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .btn-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+        }
+        .btn-gradient:hover {
+            opacity: 0.9;
+            color: white;
+        }
+        .badge-activo { background-color: #28a745; }
+        .badge-inactivo { background-color: #dc3545; }
+        .tema-card {
+            border-left: 4px solid #667eea;
+            margin-bottom: 15px;
+            transition: all 0.3s;
+        }
+        .tema-card:hover {
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            transform: translateX(5px);
+        }
+        .secuencia-badge {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .alert-floating {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            min-width: 300px;
+            z-index: 1050;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        .btn-group-sm .btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark navbar-custom mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-graduation-cap"></i> Sistema Academia
+            </a>
+            <div class="d-flex">
+                <a href="/cursos" class="btn btn-outline-light me-2">
+                    <i class="fas fa-book"></i> Cursos
+                </a>
+                <a href="/temas" class="btn btn-light">
+                    <i class="fas fa-list"></i> Temas
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div id="alertContainer"></div>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <h2><i class="fas fa-list"></i> Gestión de Temas</h2>
+            </div>
+            <div class="col-md-6 text-end">
+                <button class="btn btn-gradient" onclick="mostrarModalNuevo()" id="btnNuevoTema">
+                    <i class="fas fa-plus"></i> Nuevo Tema
+                </button>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <label class="form-label">Seleccionar Curso:</label>
+                        <select class="form-select" id="selectCurso" onchange="cargarTemasPorCurso()">
+                            <option value="">Cargando cursos...</option>
+                        </select>
+                        <small class="text-muted" id="cursosInfo"></small>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <label class="form-label d-block">&nbsp;</label>
+                        <button class="btn btn-outline-secondary" onclick="cargarCursos()">
+                            <i class="fas fa-sync"></i> Actualizar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="listaTemas">
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                </div>
+                <p class="text-muted mt-3">Cargando temas...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nuevo/Editar Tema -->
+    <div class="modal fade" id="modalTema" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Nuevo Tema</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formTema">
+                        <input type="hidden" id="temaId">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="mb-3">
+                                    <label class="form-label">Título *</label>
+                                    <input type="text" class="form-control" id="temaTitulo" required>
+                                    <div class="invalid-feedback" id="tituloError"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Secuencia *</label>
+                                    <input type="number" class="form-control" id="temaSecuencia" 
+                                           min="1" value="1" required>
+                                    <div class="invalid-feedback" id="secuenciaError"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Curso *</label>
+                            <select class="form-select" id="temaCurso" required>
+                                <option value="">Seleccione un curso</option>
+                            </select>
+                            <div class="invalid-feedback" id="cursoError"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Contenido</label>
+                            <textarea class="form-control" id="temaContenido" rows="4"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-gradient" onclick="guardarTema()">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_TEMAS = '/api/temas';
+        const API_CURSOS = '/api/cursos';
+        let modalTema;
+        let cursosActivos = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            modalTema = new bootstrap.Modal(document.getElementById('modalTema'));
+            cargarCursos();
+        });
+
+        function cargarCursos() {
+            fetch(`${API_CURSOS}`)
+                .then(res => res.json())
+                .then(data => {
+                    cursosActivos = data.filter(curso => curso.activo === true);
+                    
+                    if (cursosActivos.length === 0) {
+                        document.getElementById('cursosInfo').innerHTML = 
+                            '<span class="text-warning"><i class="fas fa-exclamation-triangle"></i> No hay cursos activos disponibles</span>';
+                    } else {
+                        document.getElementById('cursosInfo').innerHTML = 
+                            `<span class="text-success"><i class="fas fa-check-circle"></i> ${cursosActivos.length} curso(s) activo(s)</span>`;
+                    }
+                    
+                    llenarSelectCursos();
+                    
+                    if (cursosActivos.length > 0) {
+                        document.getElementById('selectCurso').value = cursosActivos[0].id;
+                        cargarTemasPorCurso();
+                    } else {
+                        document.getElementById('listaTemas').innerHTML = 
+                            '<div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> No hay cursos activos. <a href="/cursos" class="alert-link">Crear un curso</a></div>';
+                    }
+                })
+                .catch(err => {
+                    mostrarAlerta('Error al cargar cursos', 'danger');
+                    document.getElementById('cursosInfo').innerHTML = 
+                        '<span class="text-danger"><i class="fas fa-times-circle"></i> Error al cargar cursos</span>';
+                });
+        }
+
+        function llenarSelectCursos() {
+            const select = document.getElementById('selectCurso');
+            const selectModal = document.getElementById('temaCurso');
+            
+            if (cursosActivos.length === 0) {
+                select.innerHTML = '<option value="">No hay cursos activos disponibles</option>';
+                selectModal.innerHTML = '<option value="">No hay cursos activos disponibles</option>';
+                document.getElementById('btnNuevoTema').disabled = true;
+            } else {
+                select.innerHTML = '<option value="">Seleccione un curso</option>' +
+                    cursosActivos.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+                
+                selectModal.innerHTML = '<option value="">Seleccione un curso</option>' +
+                    cursosActivos.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+                
+                document.getElementById('btnNuevoTema').disabled = false;
+            }
+        }
+
+        function cargarTemasPorCurso() {
+            const cursoId = document.getElementById('selectCurso').value;
+            
+            if (!cursoId) {
+                document.getElementById('listaTemas').innerHTML = 
+                    '<div class="alert alert-info"><i class="fas fa-info-circle"></i> Seleccione un curso para ver sus temas</div>';
+                return;
+            }
+
+            document.getElementById('listaTemas').innerHTML = 
+                '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
+
+            fetch(`${API_TEMAS}/curso/${cursoId}`)
+                .then(res => res.json())
+                .then(data => mostrarTemas(data))
+                .catch(err => {
+                    mostrarAlerta('Error al cargar temas', 'danger');
+                    document.getElementById('listaTemas').innerHTML = 
+                        '<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Error al cargar temas</div>';
+                });
+        }
+
+        function mostrarTemas(temas) {
+            const container = document.getElementById('listaTemas');
+            
+            if (temas.length === 0) {
+                container.innerHTML = '<div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> No hay temas registrados para este curso. <button class="btn btn-sm btn-primary ms-2" onclick="mostrarModalNuevo()">Crear primer tema</button></div>';
+                return;
+            }
+
+            container.innerHTML = temas.map(tema => `
+                <div class="card tema-card">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-auto">
+                                <div class="secuencia-badge">${tema.secuencia}</div>
+                            </div>
+                            <div class="col">
+                                <h5 class="mb-1">${tema.titulo}</h5>
+                                <p class="text-muted mb-0">
+                                    <small><i class="fas fa-book"></i> ${tema.cursoNombre}</small>
+                                </p>
+                                ${tema.contenido ? `<p class="mt-2 mb-0">${tema.contenido}</p>` : ''}
+                            </div>
+                            <div class="col-auto">
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button class="btn btn-primary" onclick="editarTema(${tema.id})" title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-danger" onclick="eliminarTema(${tema.id})" title="Eliminar">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function mostrarModalNuevo() {
+            if (cursosActivos.length === 0) {
+                mostrarAlerta('No hay cursos activos disponibles. Por favor, crea un curso primero.', 'warning');
+                return;
+            }
+            
+            document.getElementById('modalTitle').textContent = 'Nuevo Tema';
+            document.getElementById('formTema').reset();
+            document.getElementById('temaId').value = '';
+            document.getElementById('temaSecuencia').value = '1';
+            
+            const cursoSeleccionado = document.getElementById('selectCurso').value;
+            if (cursoSeleccionado) {
+                document.getElementById('temaCurso').value = cursoSeleccionado;
+            }
+            
+            limpiarErrores();
+            modalTema.show();
+        }
+
+        function editarTema(id) {
+            fetch(`${API_TEMAS}/${id}`)
+                .then(res => res.json())
+                .then(tema => {
+                    document.getElementById('modalTitle').textContent = 'Editar Tema';
+                    document.getElementById('temaId').value = tema.id;
+                    document.getElementById('temaTitulo').value = tema.titulo;
+                    document.getElementById('temaContenido').value = tema.contenido || '';
+                    document.getElementById('temaSecuencia').value = tema.secuencia;
+                    document.getElementById('temaCurso').value = tema.cursoId;
+                    limpiarErrores();
+                    modalTema.show();
+                })
+                .catch(err => mostrarAlerta('Error al cargar tema', 'danger'));
+        }
+
+        function guardarTema() {
+            const titulo = document.getElementById('temaTitulo').value.trim();
+            const cursoId = document.getElementById('temaCurso').value;
+            const secuencia = document.getElementById('temaSecuencia').value;
+            
+            let hayErrores = false;
+            limpiarErrores();
+            
+            if (!titulo) {
+                mostrarErrorCampo('temaTitulo', 'El título es obligatorio');
+                hayErrores = true;
+            }
+            
+            if (!cursoId) {
+                mostrarErrorCampo('temaCurso', 'Debe seleccionar un curso');
+                hayErrores = true;
+            }
+            
+            if (!secuencia || secuencia < 1) {
+                mostrarErrorCampo('temaSecuencia', 'La secuencia debe ser mayor a 0');
+                hayErrores = true;
+            }
+            
+            if (hayErrores) {
+                mostrarAlerta('Por favor corrija los errores en el formulario', 'warning');
+                return;
+            }
+            
+            const id = document.getElementById('temaId').value;
+            const data = {
+                titulo: titulo,
+                contenido: document.getElementById('temaContenido').value,
+                secuencia: parseInt(secuencia),
+                cursoId: parseInt(cursoId)
+            };
+
+            const url = id ? `${API_TEMAS}/${id}` : API_TEMAS;
+            const method = id ? 'PUT' : 'POST';
+
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(async res => {
+                const responseData = await res.json();
+                
+                if (!res.ok) {
+                    if (responseData.error === 'CURSO_INACTIVO') {
+                        mostrarAlerta('No se pueden agregar temas a un curso inactivo', 'warning');
+                    } else {
+                        mostrarAlerta(responseData.message || 'Error al guardar tema', 'danger');
+                    }
+                    throw new Error(responseData.message || 'Error al guardar');
+                }
+                return responseData;
+            })
+            .then(() => {
+                modalTema.hide();
+                cargarTemasPorCurso();
+                mostrarAlerta(id ? 'Tema actualizado exitosamente' : 'Tema creado exitosamente', 'success');
+            })
+            .catch(err => {
+                console.error('Error:', err);
+            });
+        }
+
+        function eliminarTema(id) {
+            if (!confirm('¿Está seguro de ELIMINAR PERMANENTEMENTE este tema?\n\n⚠️ Esta acción NO se puede deshacer.')) return;
+            
+            fetch(`${API_TEMAS}/${id}`, { method: 'DELETE' })
+                .then(() => {
+                    cargarTemasPorCurso();
+                    mostrarAlerta('Tema eliminado exitosamente', 'success');
+                })
+                .catch(err => mostrarAlerta('Error al eliminar tema', 'danger'));
+        }
+
+        function mostrarErrorCampo(campoId, mensaje) {
+            const campo = document.getElementById(campoId);
+            const errorDiv = document.getElementById(campoId.replace('tema', '').replace('Tema', '').toLowerCase() + 'Error');
+            
+            campo.classList.add('is-invalid');
+            if (errorDiv) {
+                errorDiv.textContent = mensaje;
+            }
+        }
+
+        function limpiarErrores() {
+            document.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            document.querySelectorAll('.invalid-feedback').forEach(el => el.textContent = '');
+        }
+
+        function mostrarAlerta(mensaje, tipo) {
+            const iconos = {
+                'success': 'fa-check-circle',
+                'danger': 'fa-exclamation-circle',
+                'warning': 'fa-exclamation-triangle',
+                'info': 'fa-info-circle'
+            };
+            
+            const alerta = document.createElement('div');
+            alerta.className = `alert alert-${tipo} alert-dismissible fade show alert-floating`;
+            alerta.innerHTML = `
+                <i class="fas ${iconos[tipo]} me-2"></i>
+                ${mensaje}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            document.getElementById('alertContainer').appendChild(alerta);
+            
+            setTimeout(() => {
+                alerta.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

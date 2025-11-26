@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Cursos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; }
+        .navbar-custom {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .card { border: none; box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .btn-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+        }
+        .btn-gradient:hover {
+            opacity: 0.9;
+            color: white;
+        }
+        .badge-activo { background-color: #28a745; }
+        .badge-inactivo { background-color: #dc3545; }
+        .search-box {
+            max-width: 400px;
+        }
+        .alert-floating {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            min-width: 300px;
+            z-index: 1050;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        .table > tbody > tr > td {
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark navbar-custom mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-graduation-cap"></i> Sistema Academia
+            </a>
+            <div class="d-flex">
+                <a href="/cursos" class="btn btn-light me-2">
+                    <i class="fas fa-book"></i> Cursos
+                </a>
+                <a href="/temas" class="btn btn-outline-light">
+                    <i class="fas fa-list"></i> Temas
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div id="alertContainer"></div>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <h2><i class="fas fa-book"></i> Gestión de Cursos</h2>
+            </div>
+            <div class="col-md-6 text-end">
+                <button class="btn btn-gradient" onclick="mostrarModalNuevo()">
+                    <i class="fas fa-plus"></i> Nuevo Curso
+                </button>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="input-group search-box">
+                            <input type="text" class="form-control" id="searchInput" 
+                                   placeholder="Buscar curso..." onkeypress="if(event.key==='Enter') buscarCursos()">
+                            <button class="btn btn-gradient" onclick="buscarCursos()">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        <button class="btn btn-outline-secondary" onclick="cargarCursos()">
+                            <i class="fas fa-sync"></i> Actualizar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 60px;">ID</th>
+                                <th>Nombre</th>
+                                <th>Descripción</th>
+                                <th style="width: 100px;">Estado</th>
+                                <th style="width: 80px;">Temas</th>
+                                <th style="width: 200px;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaCursos">
+                            <tr>
+                                <td colspan="6" class="text-center">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Cargando...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nuevo/Editar Curso -->
+    <div class="modal fade" id="modalCurso" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Nuevo Curso</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formCurso">
+                        <input type="hidden" id="cursoId">
+                        <div class="mb-3">
+                            <label class="form-label">Nombre *</label>
+                            <input type="text" class="form-control" id="cursoNombre" required>
+                            <div class="invalid-feedback" id="nombreError"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Descripción</label>
+                            <textarea class="form-control" id="cursoDescripcion" rows="3"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="cursoActivo" checked>
+                                <label class="form-check-label" for="cursoActivo">Activo</label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-gradient" onclick="guardarCurso()">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_URL = '/api/cursos';
+        let modalCurso;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            modalCurso = new bootstrap.Modal(document.getElementById('modalCurso'));
+            cargarCursos();
+        });
+
+        function cargarCursos() {
+            fetch(API_URL)
+                .then(res => res.json())
+                .then(data => mostrarCursos(data))
+                .catch(err => mostrarAlerta('Error al cargar cursos', 'danger'));
+        }
+
+        function buscarCursos() {
+            const nombre = document.getElementById('searchInput').value;
+            if (nombre.trim() === '') {
+                cargarCursos();
+                return;
+            }
+            
+            fetch(`${API_URL}/buscar?nombre=${nombre}`)
+                .then(res => res.json())
+                .then(data => mostrarCursos(data))
+                .catch(err => mostrarAlerta('Error en la búsqueda', 'danger'));
+        }
+
+        function mostrarCursos(cursos) {
+            const tbody = document.getElementById('tablaCursos');
+            
+            if (cursos.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No hay cursos registrados</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = cursos.map(curso => `
+                <tr>
+                    <td class="text-center"><strong>${curso.id}</strong></td>
+                    <td><strong>${curso.nombre}</strong></td>
+                    <td>${curso.descripcion || '-'}</td>
+                    <td class="text-center">
+                        <span class="badge ${curso.activo ? 'badge-activo' : 'badge-inactivo'}">
+                            ${curso.activo ? 'Activo' : 'Inactivo'}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-info">${curso.cantidadTemas || 0}</span>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-primary me-1" onclick="editarCurso(${curso.id})" title="Editar">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        ${curso.activo ? 
+                            `<button class="btn btn-sm btn-warning me-1" onclick="cambiarEstadoCurso(${curso.id}, false)" title="Desactivar">
+                                <i class="fas fa-toggle-off"></i>
+                            </button>` :
+                            `<button class="btn btn-sm btn-success me-1" onclick="cambiarEstadoCurso(${curso.id}, true)" title="Activar">
+                                <i class="fas fa-toggle-on"></i>
+                            </button>`
+                        }
+                        <button class="btn btn-sm btn-danger" onclick="eliminarCurso(${curso.id})" title="Eliminar">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function mostrarModalNuevo() {
+            document.getElementById('modalTitle').textContent = 'Nuevo Curso';
+            document.getElementById('formCurso').reset();
+            document.getElementById('cursoId').value = '';
+            document.getElementById('cursoActivo').checked = true;
+            limpiarErrores();
+            modalCurso.show();
+        }
+
+        function editarCurso(id) {
+            fetch(`${API_URL}/${id}`)
+                .then(res => res.json())
+                .then(curso => {
+                    document.getElementById('modalTitle').textContent = 'Editar Curso';
+                    document.getElementById('cursoId').value = curso.id;
+                    document.getElementById('cursoNombre').value = curso.nombre;
+                    document.getElementById('cursoDescripcion').value = curso.descripcion || '';
+                    document.getElementById('cursoActivo').checked = curso.activo;
+                    limpiarErrores();
+                    modalCurso.show();
+                })
+                .catch(err => mostrarAlerta('Error al cargar curso', 'danger'));
+        }
+
+        function guardarCurso() {
+            const nombreInput = document.getElementById('cursoNombre');
+            const nombre = nombreInput.value.trim();
+            
+            if (!nombre) {
+                mostrarErrorCampo('cursoNombre', 'El nombre del curso es obligatorio');
+                mostrarAlerta('El nombre del curso es obligatorio', 'warning');
+                return;
+            }
+            
+            limpiarErrores();
+            
+            const id = document.getElementById('cursoId').value;
+            const data = {
+                nombre: nombre,
+                descripcion: document.getElementById('cursoDescripcion').value,
+                activo: document.getElementById('cursoActivo').checked
+            };
+
+            const url = id ? `${API_URL}/${id}` : API_URL;
+            const method = id ? 'PUT' : 'POST';
+
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(async res => {
+                const responseData = await res.json();
+                
+                if (!res.ok) {
+                    if (responseData.error === 'NOMBRE_DUPLICADO') {
+                        mostrarErrorCampo('cursoNombre', 'Ya existe un curso con ese nombre');
+                        mostrarAlerta('Ya existe un curso con ese nombre', 'warning');
+                    } else if (responseData.error === 'NOMBRE_VACIO') {
+                        mostrarErrorCampo('cursoNombre', 'El nombre del curso es obligatorio');
+                        mostrarAlerta('El nombre del curso es obligatorio', 'warning');
+                    } else {
+                        mostrarAlerta(responseData.message || 'Error al guardar curso', 'danger');
+                    }
+                    throw new Error(responseData.message || 'Error al guardar');
+                }
+                return responseData;
+            })
+            .then(() => {
+                modalCurso.hide();
+                cargarCursos();
+                mostrarAlerta(id ? 'Curso actualizado exitosamente' : 'Curso creado exitosamente', 'success');
+            })
+            .catch(err => {
+                console.error('Error:', err);
+            });
+        }
+
+        function cambiarEstadoCurso(id, activar) {
+            const accion = activar ? 'activar' : 'desactivar';
+            const mensaje = activar ? 'activará' : 'desactivará';
+            
+            if (!confirm(`¿Está seguro de que ${mensaje} este curso?`)) return;
+            
+            fetch(`${API_URL}/${id}/${accion}`, { 
+                method: 'PATCH'
+            })
+            .then(() => {
+                cargarCursos();
+                mostrarAlerta(`Curso ${activar ? 'activado' : 'desactivado'} exitosamente`, 'success');
+            })
+            .catch(err => mostrarAlerta(`Error al ${accion} curso`, 'danger'));
+        }
+
+        function eliminarCurso(id) {
+            if (!confirm('¿Está seguro de ELIMINAR PERMANENTEMENTE este curso?\n\n⚠️ Esta acción NO se puede deshacer.\n\nNota: No se puede eliminar un curso que tenga temas.')) return;
+            
+            fetch(`${API_URL}/${id}`, { method: 'DELETE' })
+                .then(async res => {
+                    if (!res.ok) {
+                        const error = await res.json();
+                        if (error.error === 'TIENE_TEMAS') {
+                            mostrarAlerta('No se puede eliminar un curso que tiene temas asociados', 'warning');
+                        } else {
+                            mostrarAlerta(error.message || 'Error al eliminar curso', 'danger');
+                        }
+                        throw new Error(error.message);
+                    }
+                    return res;
+                })
+                .then(() => {
+                    cargarCursos();
+                    mostrarAlerta('Curso eliminado exitosamente', 'success');
+                })
+                .catch(err => console.error('Error:', err));
+        }
+
+        function mostrarErrorCampo(campoId, mensaje) {
+            const campo = document.getElementById(campoId);
+            const errorDiv = document.getElementById(campoId.replace('curso', '') + 'Error');
+            
+            campo.classList.add('is-invalid');
+            if (errorDiv) {
+                errorDiv.textContent = mensaje;
+            }
+        }
+
+        function limpiarErrores() {
+            document.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            document.querySelectorAll('.invalid-feedback').forEach(el => el.textContent = '');
+        }
+
+        function mostrarAlerta(mensaje, tipo) {
+            const iconos = {
+                'success': 'fa-check-circle',
+                'danger': 'fa-exclamation-circle',
+                'warning': 'fa-exclamation-triangle',
+                'info': 'fa-info-circle'
+            };
+            
+            const alerta = document.createElement('div');
+            alerta.className = `alert alert-${tipo} alert-dismissible fade show alert-floating`;
+            alerta.innerHTML = `
+                <i class="fas ${iconos[tipo]} me-2"></i>
+                ${mensaje}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            document.getElementById('alertContainer').appendChild(alerta);
+            
+            setTimeout(() => {
+                alerta.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
